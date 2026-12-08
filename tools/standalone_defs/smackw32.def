@@ -1,0 +1,14 @@
+; Import definition file for smackw32.dll (standalone exe, TASKS.md HC8).
+; smackw32.dll exports stdcall names with a leading underscore (_SmackOpen@12, etc.).
+; Build with: tools\mingw32\bin\dlltool.exe -U -d tools\standalone_defs\smackw32.def -l build\gen\libsmackw32.a
+LIBRARY smackw32.dll
+EXPORTS
+SmackClose@4
+SmackDoFrame@4
+SmackNextFrame@4
+SmackOpen@12
+SmackSoundUseDirectSound@4
+SmackToBuffer@28
+SmackToBufferRect@8
+SmackUseMMX@4
+SmackWait@4

@@ -1,0 +1,50 @@
+; modern_patch.ini.v1 - the v1 Win11-safe settings baseline (M140-ini, 2026-12-07)
+;
+; What "Win11-safe" means here: on Windows 11 (with DDrawCompat, a non-elevated user, a
+; modern CPU and no CD drive) the game starts, keeps its settings, survives alt-tab and
+; display loss, and its helper threads stop cleanly. Every value below is both the
+; recommended setting and the compiled-in default of the proxy dinput.dll - writing them
+; out keeps the baseline visible and reviewable. Copy this file next to strat.exe as
+; "modern_patch.ini".
+;
+; The exact-1998 configuration (the Phase 3 "identical to the original" tests): set
+; strict1998=1 in [misc], or run with the env STRAT_RE_STRICT_1998=1. That reverts every
+; switch below to its 1998 behaviour and wins over the ini keys; a switch's own env
+; override (STRAT_RE_MENU_FIRST_CLICK, STRAT_RE_REGISTRY_REDIRECT,
+; STRAT_RE_CURSOR_ALTTAB_FIX, STRAT_RES) still beats strict1998. Items without any switch
+; (docs/deviations.md section 1) additionally need STRAT_RE_DISABLE - see that file.
+; STRAT_RE_SELFTEST implies strict1998 as well.
+;
+; Key-by-key documentation: docs/modern_patch.ini.example and docs/ini_reference.md.
+
+[display]
+;width=1920         ; forced resolution is opt-in, not part of the v1 baseline:
+;height=1080        ; leave commented to keep the game's own 640x480
+windowed=0          ; parsed, not implemented yet - does nothing
+borderless=0        ; parsed, not implemented yet - does nothing
+
+[camera]
+fov=1.0             ; stock lens constant; not a Win11 issue, stays opt-in
+cameradtfix=snap    ; rain/snow dt divide-by-zero: routine on fast CPUs, guard it
+
+[fps]
+maxfps=0            ; stock (uncapped); a cap is opt-in tuning, not a Win11 fix
+spinus=0
+hirestimer=1
+
+[misc]
+strict1998=0        ; 1 = everything below runs as in 1998 (Phase 3 test setting)
+nocd=0              ; the stock CD scan is kept; set 1 only if the scan stalls on your PC
+registryredirect=1  ; HKLM writes are ACCESS_DENIED for a non-elevated Win11 user -> HKCU
+soundinitfix=1      ; sound streaming thread: interlocked 10 s stop, not the 1500 ms spin
+inputthreadfix=1    ; DirectInput cursor worker: same stop guard
+musicstreamfix=1    ; keep the music stream across a lost DirectSound buffer (alt-tab, mode change)
+sound3dpanfix=0     ; 1998 pan typo; a bug fix, not a Win11 fix, so it stays opt-in
+cursoralttabfix=1   ; alt-tab / minimise AB-BA deadlock guard in the cursor worker (W11 close-out)
+menufirstclick=1    ; the first main-menu click also presses the button (drops the lost click)
+
+[compat]
+displaymodefix=1    ; modern drivers report no 8/16-bit modes: keep the game startable
+
+[graphics]
+fix_smooth_vertex_normals=0  ; two 1998 normals bugs; opt-in, terrain effect unknown

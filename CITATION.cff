@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "Stratosphere: Conquest of the Skies (1998) — Open-Source Engine Reimplementation & Remaster"
+message: "If you reference this reverse-engineering methodology, verification suite, or engine reimplementation, please cite it using this metadata."
+type: software
+authors:
+  - name: "Stratosphere-Remaster Contributors"
+    alias: "rodebest"
+repository-code: "https://github.com/rodebest/Stratosphere-Remaster"
+url: "https://github.com/rodebest/Stratosphere-Remaster"
+license: "GPL-3.0-or-later"
+version: "1.0.0"
+date-released: "2026-12-08"
+keywords:
+  - "Stratosphere: Conquest of the Skies"
+  - "game-preservation"
+  - "reverse-engineering"
+  - "open-source-game-engine"
+  - "decompilation"
+  - "differential-testing"
+  - "ai-assisted-engineering"
+  - "remaster"
+abstract: >-
+  A complete, verified open-source C++ engine reimplementation of the 1998 Windows
+  PC game Stratosphere: Conquest of the Skies (Kodiak Interactive / Ripcord Games).
+  All 2,497 game functions are rebuilt from scratch and verified across nine automated
+  and runtime parity gates (V1–V9), shipping with a zero-asset runtime loader so no
+  copyrighted game assets are distributed.

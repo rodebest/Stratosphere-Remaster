@@ -1,0 +1,167 @@
+; modern_patch.ini - Stratosphere Remaster settings
+; Copy this file next to strat.exe (the game/ directory) as "modern_patch.ini".
+; All keys are optional; the values below are the compiled-in defaults. Since M140-ini the
+; defaults are the Win11-safe set: cameradtfix=snap, menufirstclick=1, displaymodefix=1,
+; cursoralttabfix=1, registryredirect=1, soundinitfix=1, inputthreadfix=1, musicstreamfix=1.
+; Every other key keeps the original 1998 behaviour, and each switch only acts in the cases
+; it guards. For the exact-1998 configuration set [misc] strict1998=1 (or set the env
+; STRAT_RE_STRICT_1998=1): every switch reverts to its 1998 behaviour, and strict1998 wins
+; over the ini keys below; a switch's own env override (STRAT_RE_MENU_FIRST_CLICK,
+; STRAT_RE_REGISTRY_REDIRECT, STRAT_RE_CURSOR_ALTTAB_FIX, STRAT_RES) beats strict1998.
+; The always-on items without a switch (docs/deviations.md section 1) need STRAT_RE_DISABLE.
+; Loaded at startup by the dinput.dll proxy.
+; Every deliberate difference from the original game: docs/deviations.md.
+;
+; Precedence note: the STRAT_RES environment variable overrides [display]
+; width/height (kept for the existing widescreen test scripts).
+
+[display]
+; Mission resolution (menus and FMV stay 640x480). Allowed: 640x480, 800x600,
+; 1024x768, or any size >= 1024x768 up to 4096x4096 (widescreen Hor+ FOV and
+; HUD scaling are applied automatically). Leave commented for stock 640x480.
+; strict1998=1 ignores these keys (the game keeps its own mode).
+;width=1920
+;height=1080
+; Windowed / borderless modes: parsed but NOT implemented yet (needs the
+; DirectDraw exclusive-mode replacement work). These two keys do nothing.
+windowed=0
+borderless=0
+
+[camera]
+; Horizontal FOV multiplier applied to the lens constant [0x005bde58]:
+;   D0 = level_D0 * horplus_k / fov
+; 1.0 = stock. Values > 1 widen the view (2.0 = double horizontal FOV),
+; values < 1 zoom in. The 3D cursor picking stays correct automatically
+; because it reads the same constant. strict1998=1 forces 1.0.
+fov=1.0
+; Weather-particle dt guard (Milestone 8; the key keeps its old "camera" name).
+; Only missions with rain or snow run this code: the rain and snow particle
+; systems are created only when a mission script turns weather on. Their
+; smoothing pass divides 1.0 by (dt - previous frame's dt), so two frames
+; with the same dt give a divide-by-zero (INF corrupts the particles) -
+; routine on fast CPUs, since the timer granularity is pinned at 30 ms.
+;   snap  (default since 2026-11-10): on that frame the game's own "snap" path
+;         runs instead of the smoothing (no division); the rest of the frame's
+;         weather work runs as usual and the smoothing state is updated as the
+;         game would. Identical to stock on every other frame (self-tested).
+;   skip: skip the whole weather update on that frame (the particles hold
+;         still for one frame; the default before 2026-11-10).
+;   nudge: substitute dt = dt+1e-5 for that pass (finite, but the pass runs with
+;         a 1e5 factor that can make particles jump).
+;   off:   stock behaviour (the INF can corrupt the particles).
+; strict1998=1 forces off.
+cameradtfix=snap
+
+[fps]
+; Frame rate cap for missions and menus (limiter on the two per-frame clock
+; ticks). 0 = stock (uncapped, typically hundreds of FPS).
+; Note the game's own delta-time only advances in 30 ms steps, so values
+; above ~33 only reduce CPU/energy use, not the dt the engine sees.
+; strict1998=1 forces 0 even if a cap is set here.
+maxfps=0
+; Microseconds before each frame deadline that are polled instead of slept
+; (0..2000). 0 = no polling: the high-resolution timer alone keeps the error
+; around 0.1-0.2 ms. 500 brings it under 0.02 ms for some CPU time.
+spinus=0
+; 1 = wait with a high-resolution waitable timer (Windows 10 1803 and later;
+; falls back by itself when missing). 0 = always use the Sleep fallback, which
+; polls the last system timer period (up to 15.6 ms) of every frame.
+hirestimer=1
+
+[misc]
+; M140-ini master revert. 1 = every switch in this file runs its exact 1998
+; behaviour, and it wins over the ini keys here (a switch's own env variable
+; still overrides it). Same effect from the env STRAT_RE_STRICT_1998=1 or from
+; STRAT_RE_SELFTEST (the differential self-test always compares against 1998).
+; The always-on section-1 items of docs/deviations.md have no switch and still
+; need STRAT_RE_DISABLE=<va>.
+strict1998=0
+
+; Skip the CD-ROM scan at startup and always use the game's own local-asset
+; fallback (DAT_005f00bc = 1, no CD paths). 0 = stock CD check.
+nocd=0
+
+; Redirect the game's HKLM registry access to HKCU (Milestone 10, audit F3).
+; The game opens HKLM\Software\Kodiak Interactive\Stratosphere\1.00.000 with
+; KEY_ALL_ACCESS to store the player name ("My name"), the tutorial-menu flag
+; and per-mission "KMissionHash<n>" values; on Windows 11 a non-elevated user
+; gets ERROR_ACCESS_DENIED, so the name never persists and the tutorial menu
+; re-shows every boot. 1 = open those keys under HKCU instead (same subkey
+; path; the real install's HKLM values are left untouched). DEFAULT 1 since
+; M140-ini (Win11-safe); 0 or strict1998 = stock HKLM.
+; A name instead of 1 (letters, digits, _ - . ; at most 32) gives this copy a key of
+; its own: HKCU\<same path>\<name>. Use it in a test copy, so test runs do not change
+; the player name, tutorial flag or mission values of the real install. The first run
+; copies the existing values into the new key. Example: registryredirect=testcopy
+; Env STRAT_RE_REGISTRY_REDIRECT (same values) wins over strict1998 and the ini.
+registryredirect=1
+
+; Make the sound-thread stop wait robust (Milestone 11, audit F4). The msound
+; streaming thread is stopped by a bare CPU spin on its exited flag capped at
+; 1500 ms; a body stuck in one long DirectSound/mmio pump past that gets its
+; event handle closed under it (and its handle slot clobbered on reinit).
+; 1 = the stop waits up to 10 s with interlocked reads and a yield per round,
+; and logs if the stock 1500 ms budget is ever exceeded. DEFAULT 1 since
+; M140-ini (Win11-safe); 0 or strict1998 = stock spin.
+soundinitfix=1
+
+; Make the mouse/cursor-thread stop wait robust (Milestone 16, same pattern as
+; audit F4 / Milestone 11). The software-cursor manager's DirectInput worker
+; thread (0x004e3300) is stopped by a bare CPU spin on its exited flag capped
+; at 1500 ms - at shutdown (0x004e1f00) and on re-acquire (0x004e1c20) - and a
+; body stuck past that gets its event handle closed under it (its eventual exit
+; then clobbers the next thread's handle slot, so the new thread can never be
+; stopped). 1 = the stop waits up to 10 s with interlocked reads and a yield
+; per round, and logs if the stock 1500 ms budget is ever exceeded. DEFAULT 1
+; since M140-ini (Win11-safe); 0 or strict1998 = stock.
+inputthreadfix=1
+
+; Keep the music stream alive. When a stream's write position runs past its
+; buffer it is folded back to 0, and a refill that fails because DirectSound
+; lost the buffer (mode change, alt-tab) restores and restarts the buffer
+; instead of letting the game destroy the stream (music stops for the rest of
+; the mission). DEFAULT 1 since M140-ini (buffer loss is the normal mode-change
+; / alt-tab case on Win11/DDrawCompat; this reverts the M143-C2 2026-11-27
+; default 0 - set musicstreamfix=0 to keep that ruling). 0 or strict1998 =
+; original refill logic.
+musicstreamfix=1
+
+; Correct 3D sound panning. The original projects the sound's offset onto the
+; camera axes with a typo (both terms use the same offset component), so pan is
+; only right for sounds straight along the camera's x axis. 1 = correct
+; projection. 0 = stock (default). strict1998 forces 0.
+sound3dpanfix=0
+
+; Cursor Alt-Tab deadlock guard (W11 close-out). The window thread holds
+; DirectDraw's internal lock while 0x004e20ef enters csLock; the cursor worker
+; holds csLock across WaitForVerticalBlank/Blt/GetDC (0x00427e10) - an AB-BA
+; inversion that hangs exclusive-mode play on Windows 11 when you Alt-Tab or
+; minimise. 1 = non-blocking TryEnterCriticalSection + deferred bounds recalc,
+; WM_ACTIVATE honouring the minimised state, RetryBltSurface exiting on
+; DDERR_SURFACELOST. DEFAULT 1; 0 or strict1998 = the stock locking. Env
+; STRAT_RE_CURSOR_ALTTAB_FIX overrides both.
+cursoralttabfix=1
+
+; Main menu first click. The original ignores the menu buttons while the
+; tutorial tour narrates ("Show Tutorial Menu" flag), so the first click only
+; ends the tour and is lost. 1 = the first click also presses the button
+; (default). 0 or strict1998 = original. Env STRAT_RE_MENU_FIRST_CLICK
+; overrides both.
+menufirstclick=1
+
+[compat]
+; Display-mode fallback. Some drivers report no 8/16-bit modes; the original
+; then picks an empty mode entry and exits with "SetDisplayMode to 0x0x0
+; failed". 1 = add the wanted mode and 640x480 anyway (Windows / DDrawCompat
+; emulate 8 and 16 bit), store each mode once, fall back to 640x480 (default).
+; 0 or strict1998 = original mode list and selection.
+displaymodefix=1
+
+[graphics]
+; Terrain smooth vertex normals. The original builder (0x004db1d0) has two bugs:
+; it counts every triangle as touching every vertex except vertex 0, and it
+; picks face normals by vertex index instead of triangle index. 1 = average the
+; normals of the triangles that really share each vertex. 0 = stock (default;
+; untested in game: the effect on terrain lighting is not known yet).
+; strict1998 forces 0.
+fix_smooth_vertex_normals=0

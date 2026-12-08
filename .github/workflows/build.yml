@@ -1,0 +1,103 @@
+name: Build & Verify (Zero-Asset)
+
+on:
+  push:
+    branches: [ main, master, v1.0-parity ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master, v1.0-parity ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-win32:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up MSYS2 MinGW-w64 (i686 32-bit GCC)
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: false
+          suppress-deprecation-warnings: msystem-mingw32
+          install: >-
+            mingw-w64-i686-gcc
+            mingw-w64-i686-binutils
+            mingw-w64-i686-headers-git
+            mingw-w64-i686-crt-git
+
+      - name: Add MinGW32 to PATH and verify i686 target
+        run: |
+          $bin = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "mingw32\bin"
+          Write-Host "MSYS2 MinGW32 bin: $bin"
+          "STRAT_MINGW32_BIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & (Join-Path $bin "g++.exe") -dumpmachine
+          & (Join-Path $bin "g++.exe") --version | Select-Object -First 1
+
+      - name: Verify public source hygiene
+        run: python tools/scripts/check_public_hygiene.py --dir .
+
+      - name: Build proxy dinput.dll
+        run: powershell -ExecutionPolicy Bypass -File ./build.ps1 -OutDir build/ci
+
+      - name: Build zero-asset standalone strat_re.exe
+        run: powershell -ExecutionPolicy Bypass -File ./build.ps1 -Standalone -OutDir build/ci
+
+      - name: Verify zero-asset binary hygiene
+        run: python tools/scripts/check_public_hygiene.py --dir . --exe build/ci/strat_re.exe
+
+      - name: Strip debug info from standalone release binary
+        run: |
+          objcopy --only-keep-debug build/ci/strat_re.exe build/ci/strat_re.exe.debug
+          objcopy --strip-debug build/ci/strat_re.exe
+
+      - name: Run unit tests
+        run: powershell -ExecutionPolicy Bypass -File ./tools/test/unit_tests.ps1
+
+      - name: Package release archive
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0,8))" }
+          $stage = "build/release_stage"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item build/ci/strat_re.exe $stage/
+          Copy-Item build/ci/dinput.dll $stage/
+          Copy-Item docs/modern_patch.ini.v1 $stage/modern_patch.ini
+          Copy-Item README.md $stage/
+          Copy-Item LICENSE $stage/
+          Copy-Item NOTICE.md $stage/
+          $zip = "build/Stratosphere-RE-$tag-win32.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  Stratosphere-RE-$tag-win32.zip" | Out-File -FilePath "$zip.sha256" -Encoding ascii
+          Write-Host "Packaged $zip (SHA256: $hash)"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stratosphere-re-win32
+          path: |
+            build/Stratosphere-RE-*-win32.zip
+            build/Stratosphere-RE-*-win32.zip.sha256
+
+      - name: Create GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/Stratosphere-RE-*-win32.zip
+            build/Stratosphere-RE-*-win32.zip.sha256
+          generate_release_notes: true

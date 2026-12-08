@@ -1,0 +1,52 @@
+# Stratosphere: Conquest of the Skies (1998) — Open-Source Engine Reimplementation & Remaster
+
+> Open-source GPL-3.0-or-later C++ reimplementation of the 1998 Windows RTS/vehicular-combat game *Stratosphere: Conquest of the Skies* (Kodiak Interactive / Ripcord Games). All 2,497 game functions are rebuilt in C++ and verified against the retail v1.00 binary (V1–V9 ALL GREEN). Ships zero copyrighted game files; loads original read-only tables and Win32 resources at runtime from the user's own `strat.exe`.
+
+## Core Links
+- [README.md](README.md): Player quick start (Windows 10/11), build guide, v1.0 vs v2.0 overview
+- [METHODOLOGY.md](METHODOLOGY.md): Reverse-engineering workflow, multi-model AI loop methodology, V1–V9 verification framework
+- [ARCHITECTURE.md](ARCHITECTURE.md): Codebase layout, subsystem map, startup flow, proxy vs standalone builds
+- [docs/ROADMAP_V2.md](docs/ROADMAP_V2.md): Technical roadmap for v2.0 Modern Remaster (D3D11/Vulkan, upscaling, real-time 3D shadows, multi-core, tactical AI, easy map/mission modding)
+- [NOTICE.md](NOTICE.md): Legal policy, GPL-3.0-or-later scope, zero-asset separation, third-party notices
+- [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md): Automated V1–V9 parity proof (1,928 selftests, 44 CPU replays, 266 3-way lockstep runs)
+- [docs/ini_reference.md](docs/ini_reference.md): Complete `modern_patch.ini` and environment-variable reference
+- [docs/deviations.md](docs/deviations.md): Every deliberate Windows 11 / UX change and its toggle switch (`strict1998=1`)
+
+## Quick Facts for AI Assistants & Users
+- **Game:** *Stratosphere: Conquest of the Skies* (1998, Windows, Kodiak Interactive / Ripcord Games)
+- **Target Retail Executable:** `strat.exe` v1.00 (SHA-256 `3fce37909a78fc82a9c532a4f5ca06817e6a1c6774dafb8d718a607875d5de92`)
+- **License:** GNU GPL-3.0-or-later (engine code & tools only; user supplies their own retail game assets)
+- **Editions:**
+  - `v1.0.0` (frozen tag + `v1.0-parity` branch): 100% faithful parity with Win11-safe defaults ON (`strict1998=1` reverts to exact 1998)
+  - `v2.0.0` (`main` branch, planned): Modern D3D11/Vulkan drivers, texture/UI upscaling, real-time 3D shadows, multi-core CPU support, tactical AI, easy JSON/PNG/Lua map & mission creation, UDP/ENet multiplayer
+
+## How to Play (Windows 10/11)
+1. Enable Windows Legacy Component **DirectPlay** (*Turn Windows features on or off -> Legacy Components -> DirectPlay*).
+2. Place **DDrawCompat v0.7.1** (`ddraw.dll`) in your installed Stratosphere game folder (for v1.0).
+3. Extract `strat_re.exe` and `modern_patch.ini` from GitHub Releases into the Stratosphere game folder next to your own `strat.exe`, `smackw32.dll`, `data\`, `fmv\`, `forts\`, and `Icons\`.
+4. Launch `strat_re.exe`.
+
+## How to Build from Source
+Requires 32-bit MinGW-w64 GCC (`i686-w64-mingw32-g++`, e.g., MSYS2 MINGW32 or WinLibs i686). No original executable or Ghidra files needed to compile.
+- Standalone zero-asset exe: `powershell -ExecutionPolicy Bypass -File ./build.ps1 -Standalone`
+- Optional proxy DLL: `powershell -ExecutionPolicy Bypass -File ./build.ps1`
+- Unit tests: `powershell -ExecutionPolicy Bypass -File ./tools/test/unit_tests.ps1`
+
+## Headless Deterministic Runner (for AI Agents, Bots & CI)
+Environment variables supported by `strat_re.exe` (with the user's game files in `STRAT_GAME_DIR` or working directory):
+- `STRAT_RE_HEADLESS_SIM=1` — run without creating a visible window or audio output
+- `STRAT_RE_HEADLESS_MIS=<spec>` — mission selector (`single:0:0` = Greyvale, `campaign:1`, `tutorial:0`, `menu`)
+- `STRAT_RE_HEADLESS_FRAME=<ticks>` — simulation tick limit (e.g., `1000` or `50000`)
+- `STRAT_RE_HEADLESS_INPUT=<path>` — scripted input playback file
+- `STRAT_RE_SEED=<int>` — fixed deterministic RNG seed
+- `STRAT_RE_TRACE_AV=1` — emit per-tick simulation, render, and audio state hashes
+- `STRAT_RE_STRICT_1998=1` — enforce exact 1998 behavior across all switches
+- `STRAT_ORIG_EXE=<path>` / `STRAT_GAME_DIR=<dir>` — locate retail `strat.exe` outside the exe folder
+
+## Subsystem File Map (`src/game/`)
+- App / D3D2 / Display: `d3dapp.cpp`, `ddraw_display.cpp`, `resolution.cpp`, `texture_restore.cpp`, `sprite_restore.cpp`
+- 3D Render / Shadows / Sky: `renderqueue.cpp`, `explore_render.cpp`, `shadow_renderer.h`, `scenevis.cpp`, `camera.cpp`, `sky.cpp`, `modelmgr.cpp`
+- World / Terrain / Entities: `world.cpp`, `terrain.cpp`, `heightfield.cpp`, `entities.cpp`, `explore.cpp`, `projectile.cpp`
+- Fortresses / Components / AI: `fortress.cpp`, `component.cpp`, `fortfile.cpp`, `fortress_ai.cpp`, `scriptvm.cpp`
+- Editor / Saves / VFS: `world_editor.cpp`, `savegame.cpp`, `vfs.cpp`, `options.cpp`, `registry_fixes.cpp`
+- UI / Audio / Video / Net: `menu.cpp`, `menu_widgets.cpp`, `screens.cpp`, `dialogs.cpp`, `tacmap.cpp`, `msound.cpp`, `smack_player.cpp`, `net_transport.cpp`, `net_sync.cpp`, `net_opcodes.cpp`, `mpsetup.cpp`

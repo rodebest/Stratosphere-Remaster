@@ -1,0 +1,27 @@
+# Build outputs
+/build/
+*.o
+*.d
+*.a
+*.exe
+*.dll
+*.debug
+
+# User-supplied retail game files (NEVER commit)
+/original/
+/game/
+*.zpr
+*.smk
+*.sav
+*.f01
+*.lyr
+
+# Optional local toolchain
+/tools/mingw32/
+
+# Logs & caches
+*.log
+__pycache__/
+*.pyc
+.vscode/
+.idea/

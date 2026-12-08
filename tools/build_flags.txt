@@ -1,0 +1,28 @@
+# Compiler flags for every source file of dinput.dll. ONE list (review 2026-11-09, 3.4):
+# build.ps1 and tools/scripts/check_reply.py both read this file. One flag per line;
+# '#' starts a comment. Link flags and libraries are in build.ps1.
+-O2
+-g
+-std=gnu++17
+-Wall
+-Wno-unused-function
+# Rebuilt 1998 code reinterprets memory, relies on wrap-around and on reads near
+# NULL; these make GCC compile what the source says (review 3.1).
+-fno-strict-aliasing
+-fwrapv
+-fno-delete-null-pointer-checks
+-fno-aggressive-loop-optimizations
+# A function-pointer parameter that every caller fills with the same RE_FUNC(T, 0x...) address
+# lets indirect inlining "discover" a direct call to a non-function; GCC then replaces the call
+# and everything after it with __builtin_unreachable() and the code falls off the function end
+# (PT3: savegame.cpp SaveFixup_ResolveOrQueue / DeserializeWindowRef, load crash at EIP 8).
+# tools/scripts/scan_indirect_unreachable.ps1 finds such sites.
+-fno-indirect-inlining
+# These warning classes are errors (review 3.2): each one has hidden a real bug
+# before (2.1, 2.2).
+-Werror=array-bounds
+-Werror=uninitialized
+-Werror=maybe-uninitialized
+-Werror=return-type
+-fno-exceptions
+-fno-rtti

@@ -1,0 +1,32 @@
+name: Feature Request (v2.0 Remaster)
+description: Suggest a modern feature, graphics enhancement, AI improvement, or modding capability for v2.0
+title: "[v2.0 Feature]: "
+labels: ["enhancement", "v2.0"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature Area
+      options:
+        - Modern Graphics / Drivers (D3D11/Vulkan)
+        - Texture & UI Upscaling
+        - Shadows & Lighting
+        - Multi-Core / Performance
+        - Tactical AI / Bot API
+        - Map / Mission Editor & Modding
+        - Modern Multiplayer (UDP/LAN)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem & Proposed Feature
+      description: Describe what you want to see in v2.0 and how it improves the game.
+    validations:
+      required: true
+  - type: textarea
+    id: parity
+    attributes:
+      label: Parity / Toggle Consideration
+      description: Should this be toggleable so players can still pick classic 1998 look/behavior?

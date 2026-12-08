@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a crash, rendering glitch, or parity discrepancy in Stratosphere-Remaster
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** attach copyrighted game files (`strat.exe`, `*.zpr`, `*.smk`, etc.).
+        Attaching `strat_re.log` and `modern_patch.ini` is very helpful!
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Build / Edition
+      options:
+        - v1.0.0 Standalone (strat_re.exe)
+        - v1.0.0 Proxy DLL (dinput.dll)
+        - v2.0 Development (main)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS, GPU & Wrapper
+      placeholder: "e.g., Windows 11 24H2, RTX 4070, DDrawCompat v0.7.1"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch strat_re.exe
+        2. Start mission ...
+        3. Observe crash / glitch
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant strat_re.log & modern_patch.ini
+      render: text
